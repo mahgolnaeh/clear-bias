@@ -85,7 +85,7 @@ There is no overlap between the two review sets. Both datasets share the same in
 
 ## Where this dataset fits in the system
 
-The dataset lives in `data/clear_bias/` and is exposed to the rest of the system through the Storage layer. Any pipeline reads it through the same interface used for the Taneri dataset. The system does not care where the data came from.
+The dataset lives in `data/datasets/clear_bias/` and is exposed to the rest of the system through the Storage layer. Any pipeline reads it through the same interface used for the Taneri dataset. The system does not care where the data came from.
 
 ## Limitations
 
