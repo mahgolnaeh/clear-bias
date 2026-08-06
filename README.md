@@ -173,8 +173,7 @@ clear-bias/
 │   │       ├── raw/
 │   │       └── processed/
 │   ├── documents/
-│   ├── database/
-│   └── cache/
+│   └── database/
 ├── runs/
 ├── tests/
 ├── scripts/
@@ -185,7 +184,7 @@ clear-bias/
 └── README.md
 ```
 
-The repository separates application code, configurations, prompt templates, persistent research data, reproducible run records, and generated cache files. Large or restricted documents may be stored outside the repository through a configurable document root.
+The repository separates application code, configurations, prompt templates, persistent research data, and reproducible run records. Trial documents live under a configurable document root and are not published with the code.
 
 This structure defines the intended organization of the repository. Folders are introduced incrementally when their corresponding functionality is implemented; empty or unused directories do not need to be created in advance.
 
@@ -197,7 +196,7 @@ Some documents are still being finalized and will be added as their sections are
 - [`docs/data_collection.md`](docs/data_collection.md) — construction and documentation of the Clear-BIAS Cochrane dataset.
 - [`docs/baseline_specification.md`](docs/baseline_specification.md) — Taneri baseline method, inputs, pipeline, execution, and evaluation.
 - [`docs/data_model.md`](docs/data_model.md) — entities, relationships, fields, and constraints.
-- [`docs/storage_design.md`](docs/storage_design.md) — datasets, trial documents, database, cache, and run-artifact storage.
+- [`docs/storage_design.md`](docs/storage_design.md) — datasets, trial documents, database, prompts, and run-artifact storage.
 - [`docs/implementation_plan.md`](docs/implementation_plan.md) — implementation stages, dependencies, tests, and acceptance criteria.
 
 ## References and source materials

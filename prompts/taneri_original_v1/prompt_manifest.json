@@ -2,15 +2,6 @@
   "prompt_version": "taneri_original_v1",
   "source": "Prompt file supplied with Taneri (2025)",
   "created_at": "2026-08-06",
-  "placeholders": {
-    "01_article_intake.txt": [
-      "[Author name]"
-    ],
-    "02_role_and_outcome.txt": [
-      "[insert outcome]"
-    ]
-  },
-  "notes": "The supplied file carries prompts 1 and 2 in one document and labels each prompt with a line such as 'First prompt:'. Here each prompt is one file and the label lines are removed. The prompt wording is otherwise unchanged. Bracketed text other than the listed placeholders belongs to the original prompt and is sent as written.",
   "ordered_files": [
     "01_article_intake.txt",
     "02_role_and_outcome.txt",
@@ -32,5 +23,29 @@
     "07_domain_5.txt": "6016e7ab3d26b11c0f67a8c58c5a16419ea0c308199508a64e50a48e82388e1b",
     "08_overall.txt": "4ee741d675414f7f060a828b1028322bb233b0a623272dae5b6ebfa6aa8d3d85",
     "09_final_recheck.txt": "218e57c35fb71e1a03336dc77d63785e88f7a0c9feeca29131837d4496b187d1"
-  }
+  },
+  "substitution_rule": [
+    "Replace only the tokens listed under placeholders, and only in the file each token is listed under.",
+    "Matching is exact and case-sensitive, including the brackets.",
+    "Each token is replaced once.",
+    "If a token does not occur exactly the stated number of times, stop and report an error.",
+    "Every other bracketed string is preserved unchanged."
+  ],
+  "placeholders": {
+    "01_article_intake.txt": [
+      {
+        "token": "[Author name]",
+        "fill_from": "ReviewTrial.study_label_in_review",
+        "occurrences": 1
+      }
+    ],
+    "02_role_and_outcome.txt": [
+      {
+        "token": "[insert outcome]",
+        "fill_from": "AssessmentTarget.outcome",
+        "occurrences": 1
+      }
+    ]
+  },
+  "notes": "The supplied file carries prompts 1 and 2 in one document and labels each prompt with a line such as 'First prompt:'. Here each prompt is one file and the label lines are removed. The prompt wording is otherwise unchanged. Bracketed text other than the listed placeholders belongs to the original prompt and is sent as written."
 }

@@ -308,12 +308,12 @@ The system must not infer the choice silently.
 
 | Slot | Component | Responsibility |
 | --- | --- | --- |
-| Document Loader | `FullTextLoader` | Resolves the linked main report and prepares the full-document input. |
+| Document Input | `DirectPdfInput` | Resolves the linked main report and attaches the PDF file to the first model request. |
 | Retriever | none | No evidence retrieval is used. |
 | Reranker | none | No reranking is used. |
 | Prompt Builder | `TaneriSequentialPromptBuilder` | Loads the nine original prompts, inserts case-specific variables, and creates the ordered prompt sequence. |
 | Conversation Runner | `StatefulConversationRunner` | Executes all nine prompt steps while preserving conversation history. |
-| Model Client | registered model client | Sends each prompt request to the configured LLM and records model metadata. |
+| Model Client | `OpenRouterModelClient` | Sends each prompt request to the configured model and records model metadata and usage. |
 | Parser | `TaneriResponseParser` | Preserves raw responses and extracts required RoB 2 judgments. |
 | Judgment Builder | `PassthroughJudgment` | Accepts the model-generated judgments without applying a separate decision algorithm. |
 | Trace Store | run trace component | Stores prompt inputs, model responses, parser outputs, errors, and configuration. |
@@ -433,14 +433,19 @@ dataset: taneri
 document:
   type: main_report
   document_input: direct_pdf
+  pdf_engine: native
 conversation:
   mode: stateful_sequential
   prompt_sequence: taneri_original_v1
   authoritative_output_step: prompt_9
 model:
-  plugin: OpenAIModel
-  params:
-    name: gpt-4o
+  provider: openrouter
+  name: openai/gpt-4o
+  parameters:
+    temperature: 0
+  routing:
+    provider_order: ["OpenAI"]
+    allow_fallbacks: false
 parser:
   plugin: TaneriResponseParser
   params:
@@ -461,6 +466,8 @@ trace:
 The original paper does not report all generation parameters. Values such as temperature must not be presented as part of the Taneri method unless they are independently confirmed.
 
 Any implementation-selected parameter is recorded explicitly in the run configuration.
+
+All nine requests within one `AIAssessmentRun` must use the routing settings stored in the run's `ExperimentConfiguration`. OpenRouter can otherwise route requests for the same model name to different backend providers between calls in the same conversation, and not every backend preserves resent native PDF content the same way, which would silently drop the document from later steps.
 
 ---
 
@@ -512,8 +519,6 @@ Evaluation module
 
 Human judgments are never used to generate the AI result.
 
-Evaluation is implemented after the single-case pipeline and small pilot are working.
-
 **Primary evaluation outputs**
 
 For D1–D5 and overall judgment:
@@ -534,90 +539,7 @@ Metric calculations and label handling are verified using small, controlled fixt
 
 ---
 
-## 17. Implementation stages
-
-### Stage 1 — Prepare one complete case
-
-Prepare one Taneri `AssessmentCase` containing:
-
-- selected outcome;
-- linked main trial report;
-- prompt version;
-- isolated human judgments.
-
-Acceptance criterion: the case can be loaded unambiguously, and human judgments are unavailable to the model pipeline.
-
-### Stage 2 — Execute one complete Taneri run
-
-Implement the minimum end-to-end path:
-
-```text
-load report
-→ create conversation
-→ execute Prompts 1–9
-→ preserve all raw responses
-```
-
-Acceptance criteria:
-
-- all nine prompts execute in order;
-- conversation history is preserved;
-- raw outputs are stored;
-- no human labels enter the model context;
-- failures are recorded explicitly.
-
-### Stage 3 — Pilot on 3–5 cases
-
-Run the pipeline on a small set of cases and implement minimum structured parsing.
-
-Acceptance criteria:
-
-- D1–D5 and Overall can be extracted from the Prompt 9 output when present;
-- invalid or ambiguous outputs produce explicit parse failures;
-- one failed case does not invalidate other runs;
-- the resulting `AIResult` contains the final judgments from Prompt 9 when Prompt 9 completes.
-
-### Stage 4 — Implement Evaluation
-
-Implement the Evaluation module and verify its calculations with small controlled fixtures. Apply it to the pilot runs.
-
-Acceptance criteria:
-
-- human and AI label orientation is explicit;
-- metric calculations are verified against known expected values;
-- pilot runs can be evaluated against human judgments.
-
-### Stage 5 — Run on the available Taneri cases
-
-Run the baseline on every Taneri case with an available trial report.
-
-Report:
-
-- number of eligible cases;
-- number with available documents;
-- completed runs;
-- failed runs;
-- parse failures;
-- excluded cases;
-- per-domain and overall metrics.
-
-### Stage 6 — Run on the Clear-BIAS dataset
-
-Apply the same baseline method to Clear-BIAS cases with available trial reports.
-
-The following remain unchanged:
-
-- prompt sequence;
-- conversation policy;
-- parser;
-- judgment policy;
-- model configuration.
-
-Only the dataset and case inputs change.
-
----
-
-## 18. Acceptance definition for the baseline
+## 17. Acceptance definition for the baseline
 
 The first Taneri baseline implementation is complete when:
 

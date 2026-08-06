@@ -32,3 +32,6 @@ data/database/
 
 # Third-party source data (not redistributed)
 data/datasets/taneri/raw/ChatGPT.xlsx
+
+# Claude Code local settings
+.claude/settings.local.json

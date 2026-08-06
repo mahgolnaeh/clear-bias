@@ -12,7 +12,7 @@ The design it implements is defined in `data_model.md`, `baseline_specification.
 
 ## 2. Prerequisites
 
-Three things must be in place before Stage 3.
+Three things must be in place before Stage 1.
 
 ```text
 prompts/taneri_original_v1/    the nine Taneri prompt files and their manifest   [done]
@@ -42,7 +42,7 @@ OpenRouter does not keep conversation state. The application holds the message l
 
 ### 3.2 Model switching
 
-The provider, model name, parameters, prompt version, and document-input strategy live in `ExperimentConfiguration`. Switching to another OpenRouter model needs a new configuration and no code change. A model that does not support native file input needs a different document-input strategy, which is why Stage 3 exists.
+The provider, model name, parameters, prompt version, and document-input strategy live in `ExperimentConfiguration`. Switching to another OpenRouter model needs a new configuration and no code change. A model that does not support native file input needs a different document-input strategy, which is why Stage 1 exists.
 
 ### 3.3 Recorded parameters
 
@@ -50,7 +50,28 @@ Taneri (2025) does not report generation parameters. Any value the implementatio
 
 ---
 
-## 4. Stage 1 — Database and dataset setup
+## 4. Stage 1 — OpenRouter PDF smoke test
+
+**Goal.** Proof that the selected model receives the PDF and answers.
+
+**Work**
+
+- send one request to OpenRouter with `Costa 2003.pdf` base64 encoded, PDF engine `native`, and Prompt 1;
+- confirm from the response that the model has the document content rather than a refusal or an empty acknowledgement.
+
+**Acceptance**
+
+```text
+the request succeeds
+the response shows knowledge of the trial report
+the model, engine, and token usage are recorded
+```
+
+This stage runs first because it needs nothing but the PDF, the prompt files, and the API key. If the selected model cannot take native file input, that is known before any other code is written.
+
+---
+
+## 5. Stage 2 — Database and dataset setup
 
 **Goal.** A populated SQLite database built from the prepared CSV.
 
@@ -75,7 +96,7 @@ running the import twice produces the same database
 
 ---
 
-## 5. Stage 2 — Historical baseline evaluation
+## 6. Stage 3 — Historical baseline evaluation
 
 **Goal.** The published Taneri ChatGPT judgments measured against the human Cochrane judgments.
 
@@ -91,32 +112,11 @@ This stage reads `taneri_cases.csv` directly. It writes nothing to the database,
 
 ```text
 metrics are produced for D1 to D5 and Overall
-the metric code passes the fixture tests from Stage 7
+the metric code passes the fixture tests in section 11
 the same functions are reused unchanged in Stage 6
 ```
 
 This stage needs no model call and no PDF. It is a complete result on its own.
-
----
-
-## 6. Stage 3 — OpenRouter PDF smoke test
-
-**Goal.** Proof that the selected model receives the PDF and answers.
-
-**Work**
-
-- send one request to OpenRouter with `Costa 2003.pdf` base64 encoded, PDF engine `native`, and Prompt 1;
-- confirm from the response that the model has the document content rather than a refusal or an empty acknowledgement.
-
-**Acceptance**
-
-```text
-the request succeeds
-the response shows knowledge of the trial report
-the model, engine, and token usage are recorded
-```
-
-If the selected model cannot take native file input, this stage reports it before any pipeline code depends on it.
 
 ---
 
@@ -151,14 +151,16 @@ The Conversation Runner never edits prompt text. The Prompt Builder never calls 
 
 **Placeholders**
 
-The prompt files carry two placeholders, listed in `prompt_manifest.json`.
+`prompt_manifest.json` is the only definition of what may be replaced. It names the token, the file it appears in, the case field that fills it, and how many times it occurs.
 
 ```text
-[Author name]      in prompt 1
-[insert outcome]   in prompt 2
+[Author name]      01_article_intake.txt      ← study_label     e.g. Costa 2003
+[insert outcome]   02_role_and_outcome.txt    ← outcome         e.g. All-cause mortality
 ```
 
-Other bracketed text belongs to the original prompt wording and is sent as written.
+Matching is exact and case-sensitive, brackets included. Each token is replaced once. If a token does not occur exactly the stated number of times, the run stops.
+
+Every other bracketed string in the files belongs to the original prompt wording and is sent unchanged. `[insert outcome]` and `[Insert Outcome Name]` differ only in case, so a case-insensitive replacement would destroy the second one.
 
 **Acceptance**
 
@@ -197,12 +199,12 @@ a run that stops before Prompt 9 produces no AIResult
 
 ## 9. Stage 6 — New-run evaluation and comparison
 
-**Goal.** The runs produced by Clear-BIAS measured against the human judgments, next to the historical numbers from Stage 2.
+**Goal.** The runs produced by Clear-BIAS measured against the human judgments, next to the historical numbers from Stage 3.
 
 **Work**
 
 - read the completed `AIResult` records and their `HumanGoldAssessment` records;
-- compute the same metrics as Stage 2 using the same functions;
+- compute the same metrics as Stage 3 using the same functions;
 - produce a per-case table with three columns: human Cochrane, Taneri ChatGPT, Clear-BIAS run;
 - produce a dataset-level comparison of the two metric sets;
 - report the case counts: eligible, run, completed, failed, parse failures.
@@ -210,7 +212,7 @@ a run that stops before Prompt 9 produces no AIResult
 **Acceptance**
 
 ```text
-metrics for our runs use the same code as Stage 2
+metrics for our runs use the same code as Stage 3
 the per-case table shows all three judgment sources
 the counts add up to the number of eligible cases
 ```
@@ -259,6 +261,7 @@ Small and specific. They exist to catch silent errors, not to reach coverage tar
 | Import fixture | a small CSV produces the expected entity counts and links |
 | Metric fixtures | kappa, accuracy, sensitivity, and specificity against hand-computed values |
 | Label orientation | reference and predicted labels are not swapped in the metric calls |
+| Placeholder substitution | rendered prompts carry the case's study label and outcome, and no other prompt text changed |
 | Parser fixtures | a well-formed Prompt 9 response, a partial one, and an unparseable one |
 | Human-gold isolation | no rendered prompt in a run contains a human judgment value |
 | Document integrity | a document from another trial, and a changed checksum, both stop the run |
@@ -282,7 +285,7 @@ src/clear_bias/
 │   ├── conversation.py      StatefulConversationRunner
 │   └── parser.py            Prompt 9 into AIResult
 ├── evaluation/
-│   └── metrics.py           shared by Stage 2 and Stage 6
+│   └── metrics.py           shared by Stage 3 and Stage 6
 └── app/
     └── main.py              Streamlit, three screens
 
@@ -308,6 +311,9 @@ model:
   name: openai/gpt-4o
   parameters:
     temperature: 0
+  routing:
+    provider_order: ["OpenAI"]
+    allow_fallbacks: false
 
 document_input:
   mode: direct_pdf
@@ -321,6 +327,8 @@ judgment_builder: PassthroughJudgment
 
 `temperature` is an implementation choice and is reported as such.
 
+`routing` is required, not optional. OpenRouter can route requests for the same model name to different backend providers between calls in the same conversation, and not every backend preserves resent native PDF content the same way. All nine requests within one `AIAssessmentRun` must use the routing settings stored in the run's `ExperimentConfiguration`, so every step stays on the same provider.
+
 ---
 
 ## 14. Demonstration path
@@ -328,16 +336,16 @@ judgment_builder: PassthroughJudgment
 The shortest route to something complete that can be shown.
 
 ```text
-Stage 1  →  84 cases in the database
-Stage 2  →  historical metrics, no model call needed
-Stage 3  →  the model reads the PDF
+Stage 1  →  the model reads the PDF
+Stage 2  →  84 cases in the database
+Stage 3  →  historical metrics, no model call needed
 Stage 4  →  one full nine-prompt run with its trace
 Stage 5  →  one AIResult
 Stage 6  →  our metrics beside the historical metrics
 Stage 7  →  all of it on screen
 ```
 
-Stages 1 and 2 produce real numbers without any model call. Stage 3 is the point where external dependencies are proven. Stages 4 to 6 build the run and its evaluation. Stage 7 presents what exists.
+Stage 1 comes first because it proves the external dependency with one request and needs nothing else in place. Stages 2 and 3 produce real numbers without any further model call. Stages 4 to 6 build the run and its evaluation. Stage 7 presents what exists.
 
 ---
 
