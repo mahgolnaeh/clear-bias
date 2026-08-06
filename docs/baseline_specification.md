@@ -132,6 +132,12 @@ leading/trailing whitespace → removed
 
 Based on the verified project data audit, `HumanGoldAssessment` values are read from the raw `Chat GPT` judgment columns.
 
+The workbook column labels are swapped. The column headed `Chat GPT` holds the human Cochrane judgment. The column headed `Article` holds the ChatGPT judgment.
+
+This was verified by rebuilding Table 1 of Taneri (2025) from the workbook under both readings. Only the swapped reading reproduces Table 1, with no differing cells for Domains 1 to 4. Reading the labels literally produces the transpose of Table 1.
+
+Weighted kappa is symmetric, so this error stays invisible when only kappa is reported. Sensitivity, specificity, positive predictive value, and negative predictive value are asymmetric. Reading the labels literally would produce silently incorrect values for those metrics.
+
 The importer must preserve:
 
 - original sheet name;
