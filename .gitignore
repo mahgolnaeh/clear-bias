@@ -29,3 +29,6 @@ data/database/
 
 # Logs
 *.log
+
+# Third-party source data (not redistributed)
+data/datasets/taneri/raw/ChatGPT.xlsx

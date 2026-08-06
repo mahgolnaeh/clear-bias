@@ -26,7 +26,7 @@ It does not define database column types or query patterns. Entity fields are de
 5. Each Run records the exact Document and its checksum.
 6. Prompt templates and Experiment Configurations are versioned and immutable after first use.
 7. `HumanGoldAssessment` is isolated from the model input.
-8. Normalization happens in code. Import provenance files record how each raw value became a normalized value.
+8. Dataset cleaning happens once, before import, and is documented next to the cleaned file.
 
 ---
 
@@ -40,15 +40,11 @@ clear-bias/
 │   │   │   ├── raw/
 │   │   │   │   └── ChatGPT.xlsx
 │   │   │   └── processed/
-│   │   │       └── imports/
-│   │   │           └── <import_id>/
-│   │   │               ├── import_manifest.json
-│   │   │               ├── import_provenance.jsonl
-│   │   │               └── import_errors.csv
+│   │   │       ├── taneri_cases.csv
+│   │   │       └── cleaning_notes.md
 │   │   └── clear_bias/
 │   │       ├── raw/
 │   │       └── processed/
-│   │           └── imports/
 │   ├── database/
 │   │   └── clear_bias.db
 │   └── cache/
@@ -132,148 +128,50 @@ AIResult
 
 ### 5.1 Canonical-data rule
 
-When information exists both in a source file and in SQLite:
+When information exists both in a dataset file and in SQLite:
 
-- the source file stays the preserved raw source;
-- the normalized value in SQLite is the value used by the application;
-- the import provenance files explain how the raw value became the normalized value.
+- the raw source file stays the preserved origin;
+- the value in SQLite is the value used by the application;
+- the cleaning notes beside the processed file explain how the raw value became the imported value.
 
 ---
 
-## 6. Dataset source and import storage
+## 6. Dataset storage
 
-### 6.1 Raw datasets
+### 6.1 Raw and processed dataset files
 
-Raw source files are copied into the `raw/` directory of their dataset and are never edited in place.
+Each dataset has two directories.
+
+```text
+raw/        the original source file, kept unchanged
+processed/  the prepared file the system reads, plus its cleaning notes
+```
 
 For the Taneri dataset:
 
 ```text
 data/datasets/taneri/raw/ChatGPT.xlsx
+data/datasets/taneri/processed/taneri_cases.csv
+data/datasets/taneri/processed/cleaning_notes.md
 ```
 
-### 6.2 Import source hierarchy
+The raw file is never edited. Preparation happens once, outside the running system, and produces the processed file. `cleaning_notes.md` records where each column came from and what was changed.
 
-The Taneri workbook contains eight Review-specific sheets and one `TOTAL` sheet. They are not interchangeable.
+### 6.2 Dataset input format
+
+The system reads datasets as CSV. One row is one assessment case.
+
+Each dataset provides the fields that the entities in `data_model.md` require for its cases, and enough source references to trace a row back to its origin. For the Taneri dataset those references are `review_sheet` and `source_row`.
+
+Judgment values in a processed file are:
 
 ```text
-Review-specific sheet
-→ study_label_in_review
-→ outcome
-→ HumanGoldAssessment
-→ Review context and row order
-
-TOTAL sheet
-→ cross-check of the final case count
-→ canonical_label enrichment
+low
+some_concerns
+high
 ```
 
-The `TOTAL` sheet is not the source of outcomes, human judgments, or review-specific study labels.
-
-Four study labels in the `Ernst` sheet have no year: `Cheng`, `Choi`, `Ebersbach`, `Feng`. The `TOTAL` sheet gives the fuller labels `Cheng 2017`, `Choi 2013`, `Ebersbach 2010`, `Feng 2019`. Both values are kept:
-
-```text
-ReviewTrial.study_label_in_review = Cheng
-Trial.canonical_label             = Cheng 2017
-```
-
-The link between a Review-sheet label and a `TOTAL` label must be explicit and recorded in the import provenance. General fuzzy matching is not used.
-
-### 6.3 Outcome source
-
-The selected outcome is read from column 17 of each Review-specific sheet. Two layouts occur:
-
-```text
-Block layout (most sheets)
-row 2 → OUTCOME: All-cause mortality
-row 3 → Costa 2003
-row 4 → Daher 2000
-row 6 → OUTCOME: Serious adverse event ...
-row 7 → Suputtamongkol 2004
-
-Per-row layout (Rasoul sheet)
-row 3 → Allen 2010     | Net weight loss (kilograms)
-row 5 → Llorens 2014   | Acute kidney injury (adverse event)
-```
-
-In the block layout, an `OUTCOME:` marker applies to every study row below it until the next marker. In the per-row layout, the block marker is empty and each row carries its own outcome.
-
-The importer must support both layouts. Every study row in the workbook has an outcome. A row without a resolvable outcome is an import error and is not guessed.
-
-The complete source outcome string is preserved in `AssessmentTarget.outcome` without splitting.
-
-### 6.4 Study cohort
-
-The Review-specific sheets contain 86 study rows. Two of them are marked `NO FULL TEXT!` in column 15:
-
-```text
-Win / Edwards 1988
-Win / Fairburn 1956
-```
-
-These two rows are excluded from the runnable baseline cohort, which leaves 84 cases. This matches the 84 rows of the `TOTAL` sheet and the count reported by Taneri (2025).
-
-The `TOTAL` sheet is used to confirm this count. It is not used to select the rows.
-
-### 6.5 Processed import records
-
-Each import run creates one folder:
-
-```text
-data/datasets/taneri/processed/imports/<import_id>/
-```
-
-**`import_manifest.json`** records import-level information:
-
-```text
-import_id
-dataset_name
-source_file
-source_file_checksum
-importer_version
-started_at
-completed_at
-status
-row_counts
-```
-
-**`import_provenance.jsonl`** records one line per imported field:
-
-```text
-target_entity
-target_id
-target_field
-source_file
-source_sheet
-source_row
-source_column
-raw_value
-normalized_value
-transformation
-```
-
-Example line:
-
-```json
-{
-  "target_entity": "HumanGoldAssessment",
-  "target_id": "hga_001",
-  "target_field": "d1",
-  "source_file": "ChatGPT.xlsx",
-  "source_sheet": "Win",
-  "source_row": 3,
-  "source_column": "Chat GPT",
-  "raw_value": "Some concerns",
-  "normalized_value": "some_concerns",
-  "transformation": "trim_and_label_normalization"
-}
-```
-
-`source_row` is the 1-based Excel row number.
-
-**`import_errors.csv`** records rows that could not be imported unambiguously. Import errors are reported, not guessed.
-
-These three files are audit artifacts. They are written once and are not queried by the application. The database remains the source of truth for operational data.
+Columns that a dataset carries but the system does not use are ignored rather than removed.
 
 ---
 
@@ -423,7 +321,7 @@ Rules:
 
 ### 10.4 The `runs/` directory
 
-`runs/` is reserved for explicit exports and debug bundles. It is not the canonical store and does not need to be written during the first implementation.
+`runs/` holds explicit exports and debug bundles. The canonical run record stays in SQLite.
 
 ---
 

@@ -101,7 +101,7 @@ one AIResult (only when Prompt 9 completes)
 
 ### 5.1 Taneri dataset
 
-The Taneri importer reads Trial/study label, selected outcome, and human Cochrane judgments from the Taneri workbook.
+The Taneri dataset is prepared as `data/datasets/taneri/processed/taneri_cases.csv`. It holds 84 assessment cases from 8 Cochrane reviews. Each row carries the review, the study label, the selected outcome, and the human Cochrane judgments for that case.
 
 ### 5.2 Clear-BIAS dataset
 
@@ -113,39 +113,27 @@ The same implemented Taneri method will later be executed on this dataset withou
 
 ## 6. Data import rules
 
-The original source values must always be preserved.
-
-The importer creates normalized internal labels using the ordered category set:
+The importer reads the prepared dataset file:
 
 ```text
-Low
-Some concerns
-High
+data/datasets/taneri/processed/taneri_cases.csv
 ```
 
-Required normalization includes:
+One row is one assessment case.
+
+Label normalization, correction of source typing errors, and the removal of cases with no available trial report are applied once when the file is prepared. The original workbook stays unchanged in `data/datasets/taneri/raw/`, and every change is listed in `cleaning_notes.md` beside the prepared file.
+
+Valid judgment values in the prepared file are:
 
 ```text
-"Some concern" → "Some concerns"
-leading/trailing whitespace → removed
+low
+some_concerns
+high
 ```
 
-Based on the verified project data audit, `HumanGoldAssessment` values are read from the raw `Chat GPT` judgment columns.
+`HumanGoldAssessment` values come from the `d1` to `d5` and `overall` columns. Each row also carries `review_sheet` and `source_row`, which locate it in the original workbook. How the workbook columns map to these fields is recorded in `cleaning_notes.md`.
 
-The workbook column labels are swapped. The column headed `Chat GPT` holds the human Cochrane judgment. The column headed `Article` holds the ChatGPT judgment.
-
-This was verified by rebuilding Table 1 of Taneri (2025) from the workbook under both readings. Only the swapped reading reproduces Table 1, with no differing cells for Domains 1 to 4. Reading the labels literally produces the transpose of Table 1.
-
-Weighted kappa is symmetric, so this error stays invisible when only kappa is reported. Sensitivity, specificity, positive predictive value, and negative predictive value are asymmetric. Reading the labels literally would produce silently incorrect values for those metrics.
-
-The importer must preserve:
-
-- original sheet name;
-- original row identifier;
-- original column name;
-- original cell value;
-- normalized value;
-- applied transformation.
+The ChatGPT judgments published with Taneri (2025) remain in the prepared file and are not imported.
 
 ---
 
