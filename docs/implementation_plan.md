@@ -16,8 +16,8 @@ Three things must be in place before Stage 3.
 
 ```text
 prompts/taneri_original_v1/    the nine Taneri prompt files and their manifest   [done]
-.env                           OPENROUTER_API_KEY and CLEAR_BIAS_DOCUMENT_ROOT
-RCT collection/Win/Costa 2003.pdf
+.env                           copied from .env.example, with the OpenRouter key
+data/documents/Win/Costa 2003.pdf
 ```
 
 The prepared dataset `data/datasets/taneri/processed/taneri_cases.csv` is already in place.

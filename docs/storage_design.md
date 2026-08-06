@@ -43,6 +43,9 @@ clear-bias/
 │   │   └── clear_bias/
 │   │       ├── raw/
 │   │       └── processed/
+│   ├── documents/
+│   │   └── Win/
+│   │       └── Costa 2003.pdf
 │   └── database/
 │       └── clear_bias.db
 │
@@ -68,7 +71,7 @@ clear-bias/
 └── .env.example
 ```
 
-Trial PDFs are not stored in the repository. They stay in the local RCT collection, which is used as the configured external document root.
+`data/documents/` is the document root. It sits inside the project folder and is excluded from Git, so the PDFs stay beside the code on the researcher's machine without being published. Files keep the review folder and file name they already have.
 
 ---
 
@@ -77,7 +80,7 @@ Trial PDFs are not stored in the repository. They stay in the local RCT collecti
 Local paths are configured through environment variables.
 
 ```text
-CLEAR_BIAS_DOCUMENT_ROOT=C:\path\to\RCT collection
+CLEAR_BIAS_DOCUMENT_ROOT=data/documents
 CLEAR_BIAS_DATABASE_PATH=data\database\clear_bias.db
 ```
 
@@ -173,15 +176,17 @@ Columns that a dataset carries but the system does not use are ignored rather th
 
 ### 7.1 Document root
 
-The local RCT collection is the v0.1 document root. Files are not moved or renamed.
+The document root is `data/documents/`, one folder per review, with the trial PDFs inside. File names are kept as they are.
 
 ```text
-RCT collection/
+data/documents/
 └── Win/
     ├── Costa 2003.pdf
     ├── Daher 2000.pdf
     └── Suputtamongkol 2004.pdf
 ```
+
+The root is configurable. Pointing `CLEAR_BIAS_DOCUMENT_ROOT` at a folder outside the project works without any other change, because `Document.relative_path` is always stored relative to the root.
 
 Only PDFs are registered as `Document` records.
 
