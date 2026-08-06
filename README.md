@@ -198,7 +198,7 @@ Some documents are still being finalized and will be added as their sections are
 - [`docs/baseline_specification.md`](docs/baseline_specification.md) — Taneri baseline method, inputs, pipeline, execution, and evaluation.
 - [`docs/data_model.md`](docs/data_model.md) — entities, relationships, fields, and constraints.
 - [`docs/storage_design.md`](docs/storage_design.md) — datasets, trial documents, database, cache, and run-artifact storage.
-- `docs/implementation_plan.md` — implementation stages, dependencies, tests, and acceptance criteria.
+- [`docs/implementation_plan.md`](docs/implementation_plan.md) — implementation stages, dependencies, tests, and acceptance criteria.
 
 ## References and source materials
 

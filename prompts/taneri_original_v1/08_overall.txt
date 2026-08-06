@@ -1,0 +1,5 @@
+Finally: What is the overall predicted direction of bias for this outcome?
+NA / Favours experimental / Favours comparator / Towards null / Away from null / Unpredictable
+
+Most importantly: What is the overall Risk-of-bias judgement?
+Low / High / Some concerns

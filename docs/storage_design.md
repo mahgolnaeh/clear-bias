@@ -240,11 +240,15 @@ prompts/taneri_original_v1/
 
 ```text
 prompt_version
+source
 ordered_files
 file_checksums
+placeholders
 created_at
 notes
 ```
+
+`placeholders` lists, per file, the tokens the Prompt Builder replaces. Any other bracketed text in a prompt file belongs to the original wording and is sent as written.
 
 After the first Run references a prompt version, its files are immutable. The system verifies the file checksums against the manifest before each Run. A mismatch stops the Run.
 

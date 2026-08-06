@@ -1,0 +1,45 @@
+Domain 4: Risk of bias in measurement of the outcome
+
+4.1 Was the method of measuring the outcome inappropriate?
+In most circumstances, for pre-specified outcomes, the answer to this question will be
+'No' or 'Probably no'.
+
+Answer 'Yes' or 'Probably yes' if the method of measuring the outcome is inappropriate,
+for example because:
+(1) it is unlikely to be sensitive to plausible intervention effects (e.g. important ranges of
+outcome values fall outside levels that are detectable using the measurement method); or
+(2) the measurement instrument has been demonstrated to have poor validity.
+
+4.2 Could measurement or ascertainment of the outcome have differed between
+intervention groups?
+Comparable methods of outcome measurement (data collection) involve the same
+measurement methods and thresholds, used at comparable time points. Differences
+between intervention groups may arise because of 'diagnostic detection bias' in the
+context of passive collection of outcome data, or if an intervention involves additional
+visits to a healthcare provider, leading to additional opportunities for outcome events to be
+identified.
+
+4.3 If No/probably no to 4.1 and 4.2: Were outcome assessors aware of the intervention
+received by study participants?
+Answer 'No' if outcome assessors were blinded to intervention status. For participant-
+reported outcomes, the outcome assessor is the study participant.
+
+4.4 If yes/probably yes to 4.3: Could assessment of the outcome have been influenced by
+knowledge of intervention received?
+Knowledge of the assigned intervention could influence participant-reported outcomes
+(such as level of pain), observer-reported outcomes involving some judgement, and
+intervention provider decision outcomes. They are unlikely to influence observer-reported
+outcomes that do not involve judgement, for example all-cause mortality.
+
+4.5 If yes/probably yes to 4.4: Is it likely that assessment of the outcome was influenced by
+knowledge of intervention received?
+This question distinguishes between situations in which (i) knowledge of intervention
+status could have influenced outcome assessment but there is no reason to believe that it
+did (assessed as 'Some concerns') from those in which (ii) knowledge of intervention
+status was likely to influence outcome assessment (assessed as 'High'). When there are
+strong levels of belief in either beneficial or harmful effects of the intervention, it is more
+likely that the outcome was influenced by knowledge of the intervention received.
+Examples may include patient-reported symptoms in trials of homeopathy, or assessments
+of recovery of function by a physiotherapist who delivered the intervention.
+
+What is risk-of-bias judgement for 4.1. & 4.2. & 4.3 & 4.4 & 4.5? Choose one: Low / High / Some concerns

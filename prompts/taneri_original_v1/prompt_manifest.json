@@ -1,0 +1,36 @@
+{
+  "prompt_version": "taneri_original_v1",
+  "source": "Prompt file supplied with Taneri (2025)",
+  "created_at": "2026-08-06",
+  "placeholders": {
+    "01_article_intake.txt": [
+      "[Author name]"
+    ],
+    "02_role_and_outcome.txt": [
+      "[insert outcome]"
+    ]
+  },
+  "notes": "The supplied file carries prompts 1 and 2 in one document and labels each prompt with a line such as 'First prompt:'. Here each prompt is one file and the label lines are removed. The prompt wording is otherwise unchanged. Bracketed text other than the listed placeholders belongs to the original prompt and is sent as written.",
+  "ordered_files": [
+    "01_article_intake.txt",
+    "02_role_and_outcome.txt",
+    "03_domain_1.txt",
+    "04_domain_2.txt",
+    "05_domain_3.txt",
+    "06_domain_4.txt",
+    "07_domain_5.txt",
+    "08_overall.txt",
+    "09_final_recheck.txt"
+  ],
+  "file_checksums": {
+    "01_article_intake.txt": "9797713a6e99e51226078eb7a93a5f1fd83d670e9f65484e273b127781e18e06",
+    "02_role_and_outcome.txt": "332fb4d9a5ab2fe6316caf5a60ec07746cfdda4a2066ce3f94fa841fad84512f",
+    "03_domain_1.txt": "9270cb8e0cb23a9f41cf74802ff8074481d207a4e9b605527297b1cb1d025de7",
+    "04_domain_2.txt": "4594d83de86621869e5a5127291018e55c4db8c077a512bd9525f4238aa536fa",
+    "05_domain_3.txt": "39de820fde043d85e620131076ea7df6cad30393506b53f089bd439581d01749",
+    "06_domain_4.txt": "55daeb0ac8fae25103bbd434d3f9f14877e062aacf36fecf8d2fa254251d27a0",
+    "07_domain_5.txt": "6016e7ab3d26b11c0f67a8c58c5a16419ea0c308199508a64e50a48e82388e1b",
+    "08_overall.txt": "4ee741d675414f7f060a828b1028322bb233b0a623272dae5b6ebfa6aa8d3d85",
+    "09_final_recheck.txt": "218e57c35fb71e1a03336dc77d63785e88f7a0c9feeca29131837d4496b187d1"
+  }
+}
