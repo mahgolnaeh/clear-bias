@@ -7,11 +7,10 @@ This document defines where each kind of data is stored on disk.
 It covers:
 
 - the SQLite database and what it holds;
-- raw dataset files and how they are imported;
+- raw and processed dataset files used by the system;
 - trial documents and how they are referenced;
 - prompt templates and configuration files;
-- run and trace records;
-- the extracted-text cache.
+- run and trace records.
 
 It does not define database column types or query patterns. Entity fields are defined in `data_model.md`.
 
@@ -22,11 +21,10 @@ It does not define database column types or query patterns. Entity fields are de
 1. SQLite is the canonical structured store.
 2. PDF files stay on the filesystem. Binary content is not stored in the database.
 3. Raw source files are preserved unchanged and are never edited in place.
-4. Derived text and temporary artifacts are rebuildable cache.
-5. Each Run records the exact Document and its checksum.
-6. Prompt templates and Experiment Configurations are versioned and immutable after first use.
-7. `HumanGoldAssessment` is isolated from the model input.
-8. Dataset cleaning happens once, before import, and is documented next to the cleaned file.
+4. Each Run records the exact Document and its checksum.
+5. Prompt templates and Experiment Configurations are versioned and immutable after first use.
+6. `HumanGoldAssessment` is isolated from the model input.
+7. Dataset cleaning happens once, before import, and is documented next to the cleaned file.
 
 ---
 
@@ -45,11 +43,8 @@ clear-bias/
 │   │   └── clear_bias/
 │   │       ├── raw/
 │   │       └── processed/
-│   ├── database/
-│   │   └── clear_bias.db
-│   └── cache/
-│       └── document_text/
-│           └── <document_checksum>.json
+│   └── database/
+│       └── clear_bias.db
 │
 ├── prompts/
 │   └── taneri_original_v1/
@@ -84,7 +79,6 @@ Local paths are configured through environment variables.
 ```text
 CLEAR_BIAS_DOCUMENT_ROOT=C:\path\to\RCT collection
 CLEAR_BIAS_DATABASE_PATH=data\database\clear_bias.db
-CLEAR_BIAS_CACHE_ROOT=data\cache
 ```
 
 Rules:
@@ -220,22 +214,15 @@ If the current checksum differs from the registered checksum, the Run does not s
 
 ---
 
-## 8. Extracted-text cache
+## 8. Document input
 
-Full-text extraction output is stored as rebuildable cache:
+The baseline sends the registered trial PDF directly to the configured model.
+
+The document-input strategy is a setting inside `ExperimentConfiguration`. A configuration selects the strategy, the model provider, the model name, and the model parameters. Changing any of them creates a new configuration version and leaves the pipeline code untouched.
 
 ```text
-data/cache/document_text/<document_checksum>.json
+document_input: direct_pdf
 ```
-
-Each cache file records the checksum, the extractor name and version, the extraction time, the page count, and the text of each page.
-
-Rules:
-
-- the cache is keyed by checksum, not by filename;
-- a changed PDF produces a different cache key;
-- deleting the cache does not delete canonical data;
-- the cache can always be rebuilt from the PDF.
 
 ---
 
@@ -400,20 +387,3 @@ a completed Taneri Run has nine PromptStepResult records
 a Prompt 9 response produces exactly one AIResult, success or failed
 a Run never has more than one AIResult
 ```
-
----
-
-## 14. v0.1 implementation order
-
-1. Create the storage directories and `.env.example`.
-2. Create `clear_bias.db` and the initial SQLite schema.
-3. Import the Win / Costa 2003 pilot case and its HumanGoldAssessment.
-4. Register `Win/Costa 2003.pdf` and calculate its checksum.
-5. Extract and cache its full text.
-6. Register the immutable Taneri prompt version and the ExperimentConfiguration.
-7. Create one AIAssessmentRun.
-8. Execute the nine prompt steps and save each `PromptStepResult`.
-9. Parse the Prompt 9 response into one `AIResult`.
-10. Compare the `AIResult` with the `HumanGoldAssessment`.
-
-The first storage implementation is complete when this single pilot path works end to end.

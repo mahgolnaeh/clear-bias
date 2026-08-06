@@ -432,7 +432,7 @@ method: taneri_2025
 dataset: taneri
 document:
   type: main_report
-  evidence_mode: full_document
+  document_input: direct_pdf
 conversation:
   mode: stateful_sequential
   prompt_sequence: taneri_original_v1
