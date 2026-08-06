@@ -4,21 +4,15 @@ human Cochrane judgments in taneri_cases.csv.
 Reads the CSV directly. Writes nothing to the database and creates no run.
 """
 
-import csv
 import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from clear_bias.evaluation import metrics  # noqa: E402
+from clear_bias.evaluation import historical  # noqa: E402
 
 CSV_PATH = ROOT / "data" / "datasets" / "taneri" / "processed" / "taneri_cases.csv"
-
-
-def load_rows():
-    with open(CSV_PATH, newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
 
 
 def print_domain(domain, result):
@@ -37,11 +31,9 @@ def print_domain(domain, result):
 
 
 def main():
-    rows = load_rows()
-    for domain in metrics.DOMAINS:
-        reference = [row[domain] for row in rows]
-        predicted = [row[f"taneri_gpt_{domain}"] for row in rows]
-        result = metrics.compute_metrics(reference, predicted)
+    rows = historical.load_rows(CSV_PATH)
+    results = historical.compute_historical_metrics(rows)
+    for domain, result in results.items():
         print_domain(domain, result)
 
 

@@ -9,7 +9,6 @@ import re
 
 VALID_JUDGMENTS = {"low": "low", "some concerns": "some_concerns", "high": "high"}
 
-OVERALL_LINE = re.compile(r"overall[^:\n]*judg(?:e)?ment[^:\n]*:\s*(.+)", re.IGNORECASE)
 DIRECTION_OF_BIAS_LINE = re.compile(r"direction of bias[^:\n]*:\s*(.+)", re.IGNORECASE)
 ASSIGNMENT_PHRASE = re.compile(r"effect of assignment to intervention", re.IGNORECASE)
 ADHERING_PHRASE = re.compile(r"effect of adhering to intervention", re.IGNORECASE)
@@ -20,7 +19,11 @@ def _strip_markdown(text):
 
 
 def _normalize_judgment(text):
-    return VALID_JUDGMENTS.get(_strip_markdown(text).lower())
+    cleaned = _strip_markdown(text).lower()
+    # "Low Risk" / "High Risk" are the same judgment as "Low" / "High" in
+    # standard RoB 2 phrasing; "Some concerns" has no such suffix.
+    cleaned = re.sub(r"\s+risk$", "", cleaned).strip()
+    return VALID_JUDGMENTS.get(cleaned)
 
 
 def _split_table_row(line):
@@ -32,14 +35,23 @@ def _split_table_row(line):
 
 
 def _iter_domain_candidates(content, n):
-    domain_pattern = re.compile(rf"domain\s*{n}\b", re.IGNORECASE)
+    # Matches "Domain N" (word form) or a bare "N." label such as
+    # "1. Bias arising from the randomization process" -- the negative
+    # lookahead excludes signalling-question numbers like "1.1", "1.2".
+    domain_pattern = re.compile(rf"(?:domain\s*{n}\b|^\s*{n}\.(?!\d))", re.IGNORECASE)
     plain_line_pattern = re.compile(rf"^\s*\**\s*domain\s*{n}\b[^:\n]*:\s*(.+)$", re.IGNORECASE)
     for line in content.splitlines():
         cells = _split_table_row(line)
         if cells is not None:
-            label = _strip_markdown(cells[0])
-            if domain_pattern.search(label):
-                yield cells[1]
+            # The domain reference can be in any cell (e.g. a generic label
+            # cell like "Risk of Bias Judgement" with "Overall for Domain 1"
+            # one cell over). Once a row is identified as domain N's, only
+            # cells that are themselves a whole valid judgment are yielded,
+            # so a reason or question cell is never mistaken for one.
+            if any(domain_pattern.search(_strip_markdown(cell)) for cell in cells):
+                for cell in cells[1:]:
+                    if _normalize_judgment(cell) is not None:
+                        yield cell
             continue
         m = plain_line_pattern.match(line)
         if m:
@@ -58,9 +70,46 @@ def _extract_domain_judgment(content, n):
     return None, f"Domain {n} matched multiple lines with different judgments"
 
 
+def _is_overall_verdict_label(text):
+    # "Overall Risk of Bias", "Overall Risk-of-Bias Judgement", and
+    # "Overall Bias Judgement" are all the same field in different
+    # phrasing. "Overall Predicted Direction of Bias" is a different
+    # field entirely and must not be matched here.
+    lowered = text.lower()
+    if "overall" not in lowered or "direction" in lowered:
+        return False
+    return "judg" in lowered or "risk of bias" in lowered or "risk-of-bias" in lowered
+
+
+def _iter_overall_candidates(content):
+    lines = content.splitlines()
+    for i, line in enumerate(lines):
+        cells = _split_table_row(line)
+        if cells is not None:
+            label = _strip_markdown(cells[0])
+            if _is_overall_verdict_label(label) and len(cells) >= 2:
+                yield cells[1]
+            continue
+
+        if not _is_overall_verdict_label(line):
+            continue
+
+        m = re.search(r":\s*(.+)$", line)
+        if m and m.group(1).strip():
+            yield m.group(1)
+            continue
+
+        # A heading line with no colon+value on the same line, e.g.
+        # "### Overall Risk-of-Bias Judgement" followed by "- **Low**".
+        for next_line in lines[i + 1:]:
+            candidate = next_line.strip()
+            if candidate:
+                yield re.sub(r"^[-*#\s]+", "", candidate)
+                break
+
+
 def _extract_overall_judgment(content):
-    candidates = [_normalize_judgment(m.group(1)) for m in
-                  (OVERALL_LINE.search(line) for line in content.splitlines()) if m]
+    candidates = [_normalize_judgment(c) for c in _iter_overall_candidates(content)]
     distinct = {c for c in candidates if c is not None}
     if len(distinct) == 1:
         return distinct.pop(), None
