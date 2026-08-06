@@ -1,0 +1,35 @@
+name: baseline_taneri_gpt4o
+method: taneri_2025
+version: v1
+dataset: taneri
+document:
+  type: main_report
+  document_input: direct_pdf
+  pdf_engine: native
+conversation:
+  mode: stateful_sequential
+  prompt_sequence: taneri_original_v1
+  authoritative_output_step: prompt_9
+model:
+  provider: openrouter
+  name: openai/gpt-4o
+  parameters:
+    temperature: 0
+  routing:
+    provider_order: ["OpenAI"]
+    allow_fallbacks: false
+parser:
+  plugin: TaneriResponseParser
+  params:
+    required_outputs:
+      - d1
+      - d2
+      - d3
+      - d4
+      - d5
+      - overall
+judgment_builder:
+  plugin: PassthroughJudgment
+trace:
+  preserve_raw_prompts: true
+  preserve_raw_responses: true
