@@ -164,9 +164,11 @@ def screen_data_and_cases(conn):
     table = pd.DataFrame([
         {
             "case_id": row["assessment_case_id"],
-            "review": f"{row['review_title']} ({row['review_id']})",
+            "review_id": row["review_id"],
+            "review_full": f"{row['review_title']} ({row['review_id']})",
             "study_label": row["study_label"],
             "outcome": row["outcome"],
+            "pdf_path": row["pdf_path"],
             "pdf_bool": bool(row["pdf_path"]),
             "human_gold_bool": bool(row["has_human_gold"]),
             "status": row["case_status"],
@@ -175,18 +177,19 @@ def screen_data_and_cases(conn):
         for row in rows
     ])
 
-    review_options = ["All reviews"] + sorted(table["review"].unique())
+    review_options = ["All reviews"] + sorted(table["review_id"].unique())
     selected_review = st.selectbox("Review", review_options)
-    filtered = table if selected_review == "All reviews" else table[table["review"] == selected_review]
+    filtered = table if selected_review == "All reviews" else table[table["review_id"] == selected_review]
 
     display = pd.DataFrame({
-        "Review": filtered["review"],
-        "Study": filtered["study_label"],
-        "Outcome": filtered["outcome"],
-        "PDF": filtered["pdf_bool"].map(yes_no),
-        "Human Cochrane judgment": filtered["human_gold_bool"].map(yes_no),
-        "Status": filtered["status"],
-        "Completed run": filtered["completed_run_bool"].map(yes_no),
+        "case_id": filtered["case_id"],
+        "review": filtered["review_id"],
+        "study_label": filtered["study_label"],
+        "outcome": filtered["outcome"],
+        "pdf_path": filtered["pdf_path"].fillna("-"),
+        "human_gold": filtered["human_gold_bool"].map(yes_no),
+        "status": filtered["status"],
+        "has_completed_run": filtered["completed_run_bool"].map(yes_no),
     })
     st.dataframe(display, use_container_width=True, hide_index=True)
 
@@ -198,7 +201,7 @@ def screen_data_and_cases(conn):
     )
     selected = filtered.loc[filtered.case_id == case_id].iloc[0]
 
-    labelled("Review", selected["review"])
+    labelled("Review", selected["review_full"])
     labelled("Study", selected["study_label"])
     labelled("Outcome", selected["outcome"])
     labelled("Status", selected["status"])
@@ -304,11 +307,14 @@ def screen_run_and_trace(conn):
         config_dict = json.loads(config_row["configuration_json"])
         labelled("Name", config_row["name"])
         labelled("Version", config_row["version"])
-        labelled("Model", config_dict.get("model", {}).get("name", "-"))
+        labelled("Model name", config_dict.get("model", {}).get("name", "-"))
+        labelled("Temperature", config_dict.get("model", {}).get("parameters", {}).get("temperature", "-"))
         labelled("PDF engine", config_dict.get("document", {}).get("pdf_engine", "-"))
         routing = config_dict.get("model", {}).get("routing", {})
         labelled("Provider routing", f"{routing.get('provider_order', '-')}, "
                                        f"fallbacks {'allowed' if routing.get('allow_fallbacks') else 'not allowed'}")
+        with st.expander("Full configuration (JSON)", expanded=False):
+            st.json(config_dict)
 
     st.subheader("Nine prompt steps")
     steps = conn.execute(
@@ -333,7 +339,7 @@ def screen_run_and_trace(conn):
     st.text_area("Rendered prompt", step["rendered_prompt"] or "", height=150)
     if step["raw_response"]:
         content = step_content(json.loads(step["raw_response"]))
-        st.markdown("**Model response** (this is model output, not text extracted from the PDF):")
+        st.markdown("**Model response:**")
         with st.container(border=True):
             st.markdown(content or "*(no text content)*")
         with st.expander("Full raw response JSON, exactly as stored"):
@@ -349,7 +355,11 @@ def screen_run_and_trace(conn):
     else:
         for domain in metrics.DOMAINS:
             labelled(domain.upper(), ai_result[domain] or "-")
-        labelled("Direction of bias", ai_result["direction_of_bias"] or "-")
+        labelled(
+            "Direction of bias", ai_result["direction_of_bias"] or "-",
+            "From prompt 8. One of: NA, Favours experimental, Favours comparator, "
+            "Towards null, Away from null, Unpredictable.",
+        )
         labelled("Selected effect of interest", ai_result["selected_effect_of_interest"] or "-")
         labelled("parse_status", ai_result["parse_status"],
                  "whether all six judgments could be read")
@@ -434,7 +444,9 @@ def screen_results_and_comparison(conn):
     st.dataframe(_style_disagreements(per_case_df), use_container_width=True, hide_index=True)
     st.caption("Red background: Clear-BIAS disagrees with Human Cochrane for that domain.")
 
-    st.subheader("Trace Details")
+    st.subheader("Why this judgment?")
+    st.caption("Screen 2 walks through a whole run. This explains one domain of one case: "
+               "where the final judgment came from, and where the model reasoned about it.")
     case_options = {
         f"{row['assessment_case_id']}: {row['study_label']} / {row['outcome']}": row
         for row in matched_runs
@@ -469,15 +481,14 @@ def _render_trace_details(conn, matched_run_row, domain):
         source_step = None
 
     labelled("Final judgment", final_value or "-")
-    labelled("Taken from", f"prompt {source_step}" if source_step else "no step",
-             "which prompt the final judgment was read from")
-    labelled("Resolution note", note)
 
     base_step = DOMAIN_BASE_STEP[domain]
 
-    def _show_step(title, explanation, step_number):
+    def _show_step(title, explanation, step_number, note=None):
         st.markdown(f"**{title}**")
         st.caption(explanation)
+        if note:
+            st.caption(f"Resolution note: {note}")
         if step_number is None:
             st.info("Not available.")
             return
@@ -501,6 +512,7 @@ def _render_trace_details(conn, matched_run_row, domain):
             "Where the final judgment came from",
             "Computed from this run's own provenance, so it varies by case.",
             source_step,
+            note=note,
         )
     with col2:
         _show_step(
@@ -511,6 +523,12 @@ def _render_trace_details(conn, matched_run_row, domain):
 
 
 def _render_metric_tables(results_by_domain, n_by_domain, predicted_label):
+    reasons = {
+        "sensitivity": "no actual-positive cases",
+        "specificity": "no actual-negative cases",
+        "ppv": "model never predicted this class",
+        "npv": "model always predicted this class",
+    }
     for domain in metrics.DOMAINS:
         result = results_by_domain.get(domain)
         n = n_by_domain.get(domain, 0)
@@ -521,17 +539,26 @@ def _render_metric_tables(results_by_domain, n_by_domain, predicted_label):
             st.write(f"kappa (quadratic weighted): {comparison.format_kappa(result['kappa'], n)}")
             st.write(f"accuracy: {result['accuracy']:.4f}")
             st.write(f"confusion matrix (rows=human, cols={predicted_label}; order low/some_concerns/high):")
-            st.table(pd.DataFrame(result["confusion_matrix"], columns=metrics.LABELS, index=metrics.LABELS))
+            st.dataframe(
+                pd.DataFrame(result["confusion_matrix"], columns=metrics.LABELS, index=metrics.LABELS),
+                use_container_width=False,
+            )
             per_class_rows = []
+            na_reasons = []
             for label, stats in result["per_class"].items():
-                per_class_rows.append({
-                    "class": label,
-                    "sensitivity": comparison.format_rate(stats["sensitivity"], "no actual-positive cases"),
-                    "specificity": comparison.format_rate(stats["specificity"], "no actual-negative cases"),
-                    "ppv": comparison.format_rate(stats["ppv"], "model never predicted this class"),
-                    "npv": comparison.format_rate(stats["npv"], "model always predicted this class"),
-                })
-            st.table(pd.DataFrame(per_class_rows))
+                row = {"class": label}
+                for metric_key in ("sensitivity", "specificity", "ppv", "npv"):
+                    value = stats[metric_key]
+                    if value is None:
+                        row[metric_key] = "N/A"
+                        if reasons[metric_key] not in na_reasons:
+                            na_reasons.append(reasons[metric_key])
+                    else:
+                        row[metric_key] = f"{value:.4f}"
+                per_class_rows.append(row)
+            st.table(pd.DataFrame(per_class_rows).set_index("class"))
+            if na_reasons:
+                st.caption("N/A: " + "; ".join(na_reasons))
 
 
 # ---- entry point ----
